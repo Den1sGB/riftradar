@@ -12,6 +12,7 @@ import com.riftradar.riot.RiotDtos.RiotMatchDto;
 import com.riftradar.riot.RiotDtos.RiotMatchDto.Participant;
 import com.riftradar.riot.RiotDtos.RiotSummonerDto;
 import com.riftradar.meta.DataDragonService;
+import com.riftradar.riot.MockRiotGateway;
 import com.riftradar.riot.RiotGateway;
 import com.riftradar.riot.RiotRegion;
 import com.riftradar.summoner.SummonerDtos.MatchItemDto;
@@ -74,11 +75,14 @@ public class SummonerService {
         String cleanTagLine = sanitizeSegment(tagLine, "tagLine");
         Instant now = clock.instant();
 
-        Optional<SummonerSnapshotEntity> cachedSnapshot = snapshotRepository.findByRiotId(
-                region.name(),
-                cleanGameName,
-                cleanTagLine
-        );
+        // A Riot ID is not a stable key: players rename, names get reused, and switching the
+        // gateway from mock to the real API leaves old mock snapshots behind. Use the most
+        // recent snapshot that came from the current gateway; the PUUID stays the real key.
+        Optional<SummonerSnapshotEntity> cachedSnapshot = snapshotRepository
+                .findAllByRiotId(region.name(), cleanGameName, cleanTagLine)
+                .stream()
+                .filter(this::matchesCurrentGateway)
+                .findFirst();
 
         String cacheKey = buildFreshKey(region.name(), cleanGameName, cleanTagLine);
         if (!forceRefresh && cachedSnapshot.isPresent() && isCacheWarm(cacheKey, cachedSnapshot.get(), now)) {
@@ -212,6 +216,11 @@ public class SummonerService {
                 Instant.ofEpochMilli(matchDto.info().gameCreation()),
                 now
         ));
+    }
+
+    private boolean matchesCurrentGateway(SummonerSnapshotEntity snapshot) {
+        boolean mockSnapshot = snapshot.getPuuid().startsWith(MockRiotGateway.PUUID_PREFIX);
+        return mockSnapshot == MockRiotGateway.MODE.equals(riotGateway.modeName());
     }
 
     private boolean isCacheWarm(String cacheKey, SummonerSnapshotEntity snapshot, Instant now) {

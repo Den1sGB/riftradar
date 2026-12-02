@@ -1,5 +1,6 @@
 package com.riftradar.summoner;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,8 +16,9 @@ public interface SummonerSnapshotRepository extends JpaRepository<SummonerSnapsh
             WHERE s.platform = :platform
               AND LOWER(s.gameName) = LOWER(:gameName)
               AND LOWER(s.tagLine) = LOWER(:tagLine)
+            ORDER BY s.fetchedAt DESC
             """)
-    Optional<SummonerSnapshotEntity> findByRiotId(
+    List<SummonerSnapshotEntity> findAllByRiotId(
             @Param("platform") String platform,
             @Param("gameName") String gameName,
             @Param("tagLine") String tagLine
