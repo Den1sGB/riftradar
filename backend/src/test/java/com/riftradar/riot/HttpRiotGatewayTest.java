@@ -51,4 +51,13 @@ class HttpRiotGatewayTest {
                     assertThat(api.getErrorCode()).isEqualTo("riot_budget_exhausted");
                 });
     }
+
+    @Test
+    void whitespaceAroundAPastedKeyIsIgnored() {
+        RateLimitService rateLimitService = mock(RateLimitService.class);
+        assertThatThrownBy(() -> new HttpRiotGateway(RestClient.builder(), props("   \n"), rateLimitService))
+                .isInstanceOf(IllegalStateException.class);
+        // A real key surrounded by whitespace is accepted (and stripped before use).
+        new HttpRiotGateway(RestClient.builder(), props("  RGAPI-test-key\n"), rateLimitService);
+    }
 }
