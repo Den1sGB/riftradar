@@ -13,6 +13,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -88,6 +89,18 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpected(Exception ex) {
+        // Spring MVC's own exceptions (unknown route, wrong HTTP method, malformed JSON, bad
+        // path variable...) already carry the right 4xx status: keep it instead of turning
+        // client mistakes into 500s and error-level logs.
+        if (ex instanceof ErrorResponse errorResponse && errorResponse.getStatusCode().is4xxClientError()) {
+            HttpStatus status = HttpStatus.valueOf(errorResponse.getStatusCode().value());
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, status.getReasonPhrase());
+            String code = status.name().toLowerCase(java.util.Locale.ROOT);
+            problem.setType(URI.create("https://riftradar.dev/errors/" + code));
+            problem.setTitle(status.getReasonPhrase());
+            enrich(problem, code);
+            return problem;
+        }
         log.error("Unhandled exception during request processing", ex);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR,

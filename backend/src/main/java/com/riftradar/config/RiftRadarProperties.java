@@ -30,7 +30,8 @@ public record RiftRadarProperties(
             boolean enabled,
             @Min(1) int publicRequestsPerMinute,
             @Min(1) int authRequestsPerMinute,
-            @Min(1) int riotRequestsPerMinute
+            @Min(1) int riotRequestsPerMinute,
+            @Min(1) int riotOutboundRequestsPerMinute
     ) {}
 
     public record Riot(

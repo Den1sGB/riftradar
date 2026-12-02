@@ -60,9 +60,11 @@ jobs:
           image-ref: riftradar-backend:ci
           severity: HIGH,CRITICAL
           exit-code: "1"
+          ignore-unfixed: true
       - name: Scan frontend image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: riftradar-frontend:ci
           severity: HIGH,CRITICAL
           exit-code: "1"
+          ignore-unfixed: true

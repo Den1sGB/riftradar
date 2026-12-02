@@ -1,6 +1,7 @@
 package com.riftradar.riot;
 
 import com.riftradar.common.ApiException;
+import com.riftradar.common.RateLimitService;
 import com.riftradar.config.RiftRadarProperties;
 import com.riftradar.riot.RiotDtos.RiotAccountDto;
 import com.riftradar.riot.RiotDtos.RiotLeagueEntryDto;
@@ -28,9 +29,15 @@ public class HttpRiotGateway implements RiotGateway {
     private static final Logger log = LoggerFactory.getLogger(HttpRiotGateway.class);
 
     private final RestClient restClient;
-    private final String apiKey;
+    static final String OUTBOUND_BUCKET = "riot-outbound:global";
 
-    public HttpRiotGateway(RestClient.Builder builder, RiftRadarProperties properties) {
+    private final String apiKey;
+    private final RateLimitService rateLimitService;
+    private final int outboundRequestsPerMinute;
+
+    public HttpRiotGateway(RestClient.Builder builder, RiftRadarProperties properties, RateLimitService rateLimitService) {
+        this.rateLimitService = rateLimitService;
+        this.outboundRequestsPerMinute = properties.rateLimit().riotOutboundRequestsPerMinute();
         this.apiKey = properties.riot().apiKey();
         if (!StringUtils.hasText(this.apiKey) || this.apiKey.startsWith("RGAPI-replace")) {
             throw new IllegalStateException("RIOT_API_KEY must be configured when RIOT_GATEWAY_MODE=http");
@@ -87,6 +94,17 @@ public class HttpRiotGateway implements RiotGateway {
     }
 
     private <T> T executeGet(String urlTemplate, Class<T> responseType, Object... uriVariables) {
+        // Protect the shared Riot API key: one global budget across every user and instance,
+        // so a burst of lookups degrades gracefully instead of getting the key blacklisted.
+        RateLimitService.RateLimitDecision budget = rateLimitService.check(OUTBOUND_BUCKET, outboundRequestsPerMinute);
+        if (!budget.allowed()) {
+            log.warn("Riot outbound budget exhausted; retry in {}s", budget.retryAfterSeconds());
+            throw new ApiException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "riot_budget_exhausted",
+                    "RiftRadar is protecting its Riot API quota, please retry in a minute"
+            );
+        }
         try {
             return restClient.get()
                     .uri(urlTemplate, uriVariables)

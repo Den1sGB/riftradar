@@ -29,12 +29,19 @@ spring:
 
 server:
   port: ${PORT:8080}
-  forward-headers-strategy: framework
+  # Tomcat RemoteIpValve: only trusts X-Forwarded-For hops coming from private/internal
+  # proxy addresses, so clients cannot spoof their IP (used by the rate limiter).
+  forward-headers-strategy: native
   error:
     include-message: never
     include-stacktrace: never
 
 management:
+  # Actuator lives on a separate port that is never published to the internet
+  # (Prometheus scrapes it over the private network). Liveness/readiness are
+  # mirrored on the main port as /livez and /readyz for platform health checks.
+  server:
+    port: ${MANAGEMENT_PORT:9091}
   endpoints:
     web:
       exposure:
@@ -44,6 +51,10 @@ management:
       show-details: when_authorized
       probes:
         enabled: true
+        add-additional-paths: true
+    group:
+      readiness:
+        include: readinessState,db
 
 riftradar:
   jwt:
@@ -58,6 +69,9 @@ riftradar:
     public-requests-per-minute: ${RATE_LIMIT_PUBLIC_RPM:30}
     auth-requests-per-minute: ${RATE_LIMIT_AUTH_RPM:60}
     riot-requests-per-minute: ${RATE_LIMIT_RIOT_RPM:40}
+    # Global budget for calls this app makes TO the Riot API (shared by all users/instances).
+    # Riot development keys allow 100 requests / 2 minutes, so 50/min keeps us under it.
+    riot-outbound-requests-per-minute: ${RIOT_OUTBOUND_RPM:50}
   riot:
     mode: ${RIOT_GATEWAY_MODE:mock}
     api-key: ${RIOT_API_KEY:}
