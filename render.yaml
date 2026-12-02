@@ -1,0 +1,36 @@
+# Render Blueprint: free-tier deploy of the RiftRadar backend.
+# Database: Neon (free PostgreSQL). Cache/rate limit: Upstash (free Redis with TLS).
+# Frontend: Vercel (see docs/deploy-free.md).
+services:
+  - type: web
+    name: riftradar-backend
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /readyz
+    autoDeploy: true
+    envVars:
+      - key: DB_URL
+        sync: false   # jdbc:postgresql://<neon-host>/<db>?sslmode=require
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_HOST
+        sync: false
+      - key: REDIS_PORT
+        value: "6379"
+      - key: REDIS_PASSWORD
+        sync: false
+      - key: REDIS_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RIOT_GATEWAY_MODE
+        value: mock
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false   # e.g. https://riftradar.vercel.app
+      - key: JAVA_TOOL_OPTIONS
+        # 512 MB instance: smaller heap, serial GC, lean thread stacks
+        value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k -XX:ReservedCodeCacheSize=64m"
