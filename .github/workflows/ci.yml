@@ -54,6 +54,16 @@ jobs:
         run: docker build -t riftradar-backend:ci ./backend
       - name: Build frontend image
         run: docker build -t riftradar-frontend:ci ./frontend
+      - name: Smoke test packaged backend (real jar, Postgres + Redis)
+        # Unit/integration tests run with the test classpath; this catches runtime-only
+        # gaps (e.g. a dependency that only exists in test scope) before deploy.
+        run: |
+          docker compose up -d --build --wait --wait-timeout 180 postgres redis backend
+          curl -fsS http://localhost:8080/readyz
+          curl -fsS http://localhost:8080/api/v1/summoners/BR1/Faker/KR1 > /dev/null
+      - name: Backend logs on failure
+        if: failure()
+        run: docker compose logs backend
       - name: Scan backend image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
