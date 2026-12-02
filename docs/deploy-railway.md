@@ -5,7 +5,7 @@ Guia passo a passo para publicar o **RiftRadar** no Railway mantendo **custo mí
 ## Arquitetura no Railway
 1. **PostgreSQL** (plugin oficial Railway)
 2. **Redis** (plugin oficial Railway)
-3. **Backend (`backend/`)** usando [railway.json](file:///c:/Users/denis/OneDrive/Desktop/RiftRadar/backend/railway.json) + `backend/Dockerfile`
+3. **Backend (`backend/`)** usando [railway.json](../backend/railway.json) + `backend/Dockerfile`
 4. **Frontend (`frontend/`)** — você pode hospedar gratuitamente na **Vercel / Cloudflare Pages** (custo \$0) apontando `VITE_API_BASE_URL` para a URL do backend no Railway, ou como serviço estático no próprio Railway.
 
 ## Passo a Passo (Backend + Bancos)
@@ -23,11 +23,14 @@ Guia passo a passo para publicar o **RiftRadar** no Railway mantendo **custo mí
    - `JWT_SECRET`: gere uma string aleatória de 64+ caracteres
    - `RIOT_GATEWAY_MODE`: `mock` (ou `http` se tiver `RIOT_API_KEY`)
    - `CORS_ALLOWED_ORIGINS`: URL final do frontend (ex.: `https://riftradar.vercel.app`)
-5. Faça o deploy e valide `https://<seu-backend>.up.railway.app/actuator/health`.
+   - `RIOT_OUTBOUND_RPM` (opcional): orçamento global de chamadas à Riot por minuto. Padrão `50`, seguro para chave de desenvolvimento (100 req / 2 min).
+5. Faça o deploy e valide `https://<seu-backend>.up.railway.app/readyz` (o healthcheck do Railway já usa esse caminho).
+6. **Não** exponha a porta `9091` (actuator/Prometheus). Ela fica só na rede privada do Railway.
+7. **IP real do cliente (rate limit):** o backend só confia no `X-Forwarded-For` vindo de proxies com IP interno (10/8, 172.16/12, 192.168/16, 100.64/10, loopback). Se os logs mostrarem todo mundo com o mesmo IP do proxy do Railway, defina `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` com uma regex para o IP do proxy.
 
 ## Passo a Passo (Frontend na Vercel — Custo \$0)
 
-O arquivo [frontend/vercel.json](file:///c:/Users/denis/OneDrive/Desktop/RiftRadar/frontend/vercel.json) já está configurado com *rewrite* para `/index.html`, garantindo que rotas do React Router (como `/watchlist`) funcionem ao atualizar a página.
+O arquivo [frontend/vercel.json](../frontend/vercel.json) já está configurado com *rewrite* para `/index.html`, garantindo que rotas do React Router (como `/watchlist`) funcionem ao atualizar a página.
 
 1. Acesse [vercel.com](https://vercel.com) -> **Add New Project** -> importe `Den1sGB/riftradar` (via GitHub).
 2. Configure:
