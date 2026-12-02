@@ -29,6 +29,11 @@ public class AuthService {
     private final JwtTokenService jwtTokenService;
     private final RiftRadarProperties properties;
     private final Clock clock;
+    /**
+     * Hash of a random throwaway password. Used to run a full BCrypt comparison when the email
+     * does not exist, so login latency does not reveal which emails are registered.
+     */
+    private final String dummyPasswordHash;
 
     public AuthService(
             UserRepository userRepository,
@@ -44,6 +49,7 @@ public class AuthService {
         this.jwtTokenService = jwtTokenService;
         this.properties = properties;
         this.clock = clock;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -70,10 +76,11 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
-        UserEntity user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> invalidCredentials());
+        UserEntity user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+        String hashToCheck = user != null ? user.getPasswordHash() : dummyPasswordHash;
+        boolean passwordMatches = passwordEncoder.matches(request.password(), hashToCheck);
 
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (user == null || !passwordMatches) {
             throw invalidCredentials();
         }
 
@@ -86,7 +93,7 @@ public class AuthService {
         Instant now = clock.instant();
         String tokenHash = jwtTokenService.hashRefreshToken(request.refreshToken());
 
-        RefreshTokenEntity existing = refreshTokenRepository.findByTokenHash(tokenHash)
+        RefreshTokenEntity existing = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "invalid_refresh_token", "Invalid refresh token"));
 
         if (existing.isRevoked()) {

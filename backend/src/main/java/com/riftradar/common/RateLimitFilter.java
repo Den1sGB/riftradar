@@ -72,11 +72,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
-        }
+    /**
+     * The raw X-Forwarded-For header is client-controlled and must never be trusted directly.
+     * With {@code server.forward-headers-strategy=native}, Tomcat's RemoteIpValve already resolves
+     * the real client address by walking the header from the right and only skipping hops that
+     * come from trusted internal proxies, so the servlet remote address is the safe value to use.
+     */
+    static String resolveClientIp(HttpServletRequest request) {
         return request.getRemoteAddr();
     }
 }
