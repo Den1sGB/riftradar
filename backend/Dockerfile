@@ -1,5 +1,5 @@
 # Stage 1: Build JAR with Maven Wrapper
-FROM eclipse-temurin:21-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /app
 
 COPY .mvn/ .mvn/
@@ -10,7 +10,7 @@ COPY src/ src/
 RUN ./mvnw package -DskipTests -B
 
 # Stage 2: Minimal non-root runtime
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:25-jre-alpine AS runtime
 WORKDIR /app
 
 # Pull in Alpine security fixes released after the base image was built.
