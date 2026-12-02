@@ -26,6 +26,9 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       timeout: 2s
+      # Managed Redis providers (e.g. Upstash) require TLS
+      ssl:
+        enabled: ${REDIS_SSL:false}
 
 server:
   port: ${PORT:8080}
