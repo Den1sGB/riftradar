@@ -13,7 +13,8 @@ RUN ./mvnw package -DskipTests -B
 FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
 
-RUN addgroup -S riftradar && adduser -S riftradar -G riftradar
+# Pull in Alpine security fixes released after the base image was built.
+RUN apk upgrade --no-cache && addgroup -S riftradar && adduser -S riftradar -G riftradar
 COPY --from=build /app/target/*.jar app.jar
 RUN chown -R riftradar:riftradar /app
 
