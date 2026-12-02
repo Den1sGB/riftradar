@@ -38,7 +38,9 @@ public class HttpRiotGateway implements RiotGateway {
     public HttpRiotGateway(RestClient.Builder builder, RiftRadarProperties properties, RateLimitService rateLimitService) {
         this.rateLimitService = rateLimitService;
         this.outboundRequestsPerMinute = properties.rateLimit().riotOutboundRequestsPerMinute();
-        this.apiKey = properties.riot().apiKey();
+        // Keys pasted into a hosting dashboard often carry stray whitespace or newlines,
+        // which Riot rejects with 401/403. Strip them before using the key as a header.
+        this.apiKey = properties.riot().apiKey() == null ? null : properties.riot().apiKey().strip();
         if (!StringUtils.hasText(this.apiKey) || this.apiKey.startsWith("RGAPI-replace")) {
             throw new IllegalStateException("RIOT_API_KEY must be configured when RIOT_GATEWAY_MODE=http");
         }
@@ -117,8 +119,9 @@ public class HttpRiotGateway implements RiotGateway {
                         throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "riot_rate_limited", "Riot API quota reached, please retry shortly");
                     })
                     .onStatus(status -> status.value() == 401 || status.value() == 403, (req, res) -> {
-                        log.error("Riot API authentication rejected with status={}", res.getStatusCode().value());
-                        throw new ApiException(HttpStatus.BAD_GATEWAY, "riot_auth_error", "External Riot integration unavailable");
+                        log.error("Riot API rejected the API key (status={}, path={}): expired, revoked or mistyped RIOT_API_KEY",
+                                res.getStatusCode().value(), req.getURI().getPath());
+                        throw new ApiException(HttpStatus.BAD_GATEWAY, "riot_auth_error", "Riot API key was rejected (expired or invalid). Update RIOT_API_KEY on the server");
                     })
                     .onStatus(HttpStatusCode::is5xxServerError, (req, res) -> {
                         throw new ApiException(HttpStatus.BAD_GATEWAY, "riot_upstream_error", "Riot API temporarily unavailable");
