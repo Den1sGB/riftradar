@@ -22,6 +22,10 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "riftradar.riot.mode", havingValue = "mock", matchIfMissing = true)
 public class MockRiotGateway implements RiotGateway {
 
+    public static final String MODE = "mock";
+    public static final String PUUID_PREFIX = "mock-";
+
+
     private static final List<String> CHAMPIONS = List.of(
             "Ahri", "Jinx", "LeeSin", "Thresh", "Yasuo", "Lux", "Kaisa", "Vi", "Orianna", "Ezreal", "Sylas", "Gnar"
     );
@@ -38,7 +42,7 @@ public class MockRiotGateway implements RiotGateway {
     @Override
     public RiotAccountDto findAccountByRiotId(RiotRegion region, String gameName, String tagLine) {
         String key = (region.name() + ":" + gameName + "#" + tagLine).toLowerCase(Locale.ROOT);
-        String puuid = "mock-" + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+        String puuid = PUUID_PREFIX + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
         return new RiotAccountDto(puuid, gameName.trim(), tagLine.trim().toUpperCase(Locale.ROOT));
     }
 
@@ -124,6 +128,6 @@ public class MockRiotGateway implements RiotGateway {
 
     @Override
     public String modeName() {
-        return "mock";
+        return MODE;
     }
 }
